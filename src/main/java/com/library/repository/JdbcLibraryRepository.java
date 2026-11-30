@@ -4,6 +4,7 @@ import com.library.domain.model.Book;
 import com.library.domain.model.Loan;
 import com.library.exception.LibraryException;
 
+import javax.swing.text.html.Option;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -46,7 +47,7 @@ public class JdbcLibraryRepository implements LibraryRepository {
                     borrow_date DATE NOT NULL,
                     due_date DATE NOT NULL,
                     returned BOOLEAN NOT NULL,
-                    FOREIGN KEY (isbn) REFERENCES book(isbn)
+                    FOREIGN KEY (isbn) REFERENCES books(isbn)
                 )
                 """;
 
@@ -85,7 +86,7 @@ public class JdbcLibraryRepository implements LibraryRepository {
         try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, isbn);
             try (ResultSet rs = ps.executeQuery()) {
-                return Optional.ofNullable(mapBook(rs));
+                return rs.next() ? Optional.of(mapBook(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
             throw new LibraryException(LibraryException.ErrorType.STORAGE_ERROR, "Failed to find book: %s".formatted(isbn), e);
@@ -112,8 +113,8 @@ public class JdbcLibraryRepository implements LibraryRepository {
     @Override
     public void saveLoan(Loan loan) {
         String sql = """
-                MERGE INTO loans (loanId, isbn, borrower_name, borrow_date, due_date, returned)
-                KEY (loanId) VALUES (?, ?, ?, ?, ?, ?)
+                MERGE INTO loans (loan_id, isbn, borrower_name, borrow_date, due_date, returned)
+                KEY (loan_id) VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -131,12 +132,12 @@ public class JdbcLibraryRepository implements LibraryRepository {
 
     @Override
     public Optional<Loan> findLoanById(String loanId) {
-        String sql = "SELECT * FROM loans WHERE loanId = ?";
+        String sql = "SELECT * FROM loans WHERE loan_id = ?";
 
         try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, loanId);
             try (ResultSet rs = ps.executeQuery()) {
-                return Optional.ofNullable(mapLoan(rs));
+                return rs.next() ? Optional.of(mapLoan(rs)) : Optional.empty();
             }
         } catch (SQLException e) {
             throw new LibraryException(LibraryException.ErrorType.STORAGE_ERROR, "Failed to find loan: %s".formatted(loanId), e);
